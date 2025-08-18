@@ -1,21 +1,24 @@
-from fastapi import FastAPI, HTTPException, Request, UploadFile, File, Form
+from fastapi import FastAPI, HTTPException, UploadFile, File, Form
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from pathlib import Path
 import shutil
-import os
-import logging
 import sys
+import os
 
-sys.path.append(str(Path(__file__).parent))
+# Ensure project root is in Python path
+sys.path.append(os.path.dirname(__file__))
 
+# Import from src/
 from src.core.query_system import IntelligentQuerySystem
 from src.utils.logging_config import get_logger
 from config import settings
 
+# Logger
 logger = get_logger(__name__)
 
+# FastAPI app
 app = FastAPI(title="Intelligent Query System API")
 
 # Initialize the Intelligent Query System
@@ -28,13 +31,16 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 # Serve static files if needed
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
+
 class QueryRequest(BaseModel):
     query: str
     doc_type: str = "insurance"
     files: list[str] | None = None
 
+
 @app.get("/", response_class=HTMLResponse)
 def root():
+    """Serve a simple HTML UI for querying."""
     html_content = """
     <html>
     <head>
@@ -105,12 +111,14 @@ def root():
     """
     return HTMLResponse(content=html_content)
 
+
 @app.post("/query")
 async def query_endpoint(
     query: str = Form(...),
     doc_type: str = Form("insurance"),
-    files: list[UploadFile] | None = File(None)
+    files: list[UploadFile] | None = File(None),
 ):
+    """Handle user queries and document uploads."""
     try:
         doc_paths = []
 
@@ -122,8 +130,12 @@ async def query_endpoint(
                     shutil.copyfileobj(uploaded_file.file, f)
                 doc_paths.append(str(file_path))
         else:
-            # Use existing documents
-            doc_paths = [str(p) for p in Path(settings.DATA_DIR).rglob("*") if p.suffix.lower() in [".pdf",".docx",".eml"]]
+            # Use existing documents in DATA_DIR
+            doc_paths = [
+                str(p)
+                for p in Path(settings.DATA_DIR).rglob("*")
+                if p.suffix.lower() in [".pdf", ".docx", ".eml"]
+            ]
 
         if doc_paths:
             logger.info(f"Loading {len(doc_paths)} documents...")
