@@ -6,6 +6,7 @@ import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -46,8 +47,8 @@ class IntelligentQuerySystem:
     def __init__(self, openai_api_key: str | None = None) -> None:
         self.openai_api_key = openai_api_key
         self._chunks: list[DocumentChunk] = []
-        self._index: object | None = None  # faiss.Index, populated lazily
-        self._embedding_model: object | None = None
+        self._index: Any = None  # faiss.IndexFlatIP, populated lazily
+        self._embedding_model: Any = None  # SentenceTransformer, populated lazily
         self._initialized = False
         logger.info(
             "IntelligentQuerySystem initialized (openai_key=%s)",
@@ -188,11 +189,17 @@ class IntelligentQuerySystem:
             with open(path, "rb") as f:
                 msg = BytesParser(policy=policy.default).parse(f)
             parts = []
-            if msg.get_body(preferencelist=("plain", "html")):
-                body = msg.get_body(preferencelist=("plain", "html"))
+            body = msg.get_body(preferencelist=("plain", "html"))
+            if body is not None:
                 parts.append(body.get_content())
             else:
-                parts.append(msg.get_text())
+                payload = msg.get_payload(decode=True)
+                if isinstance(payload, bytes):
+                    parts.append(payload.decode("utf-8", errors="ignore"))
+                elif payload is not None:
+                    parts.append(str(payload))
+                else:
+                    parts.append("")
             return "\n".join(parts)
         except Exception as exc:  # noqa: BLE001
             logger.error("Failed to parse EML %s: %s", path, exc)
@@ -250,7 +257,7 @@ class IntelligentQuerySystem:
     # Internal: embedding + FAISS index
     # ------------------------------------------------------------------
 
-    def _ensure_embedding_model(self) -> object:
+    def _ensure_embedding_model(self) -> Any:
         """Lazily load the sentence-transformers model."""
         if self._embedding_model is None:
             from sentence_transformers import SentenceTransformer

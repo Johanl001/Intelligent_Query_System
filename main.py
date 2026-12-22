@@ -125,7 +125,8 @@ async def query_endpoint(
         if files:
             # Save uploaded files to disk
             for uploaded_file in files:
-                file_path = UPLOAD_DIR / uploaded_file.filename
+                filename = uploaded_file.filename or "unnamed_file"
+                file_path = UPLOAD_DIR / filename
                 content = await uploaded_file.read()
                 file_path.write_bytes(content)
                 doc_paths.append(str(file_path))
@@ -133,7 +134,7 @@ async def query_endpoint(
             # Use existing documents in DATA_DIR
             doc_paths = [
                 str(p)
-                for p in Path(settings.DATA_DIR).rglob("*")
+                for p in Path(settings.DATA_DIR or "data").rglob("*")
                 if p.suffix.lower() in [".pdf", ".docx", ".eml"]
             ]
 

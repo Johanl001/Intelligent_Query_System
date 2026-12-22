@@ -10,10 +10,10 @@ load_dotenv()
 @dataclass
 class Settings:
     OPENAI_API_KEY: str | None = os.getenv("OPENAI_API_KEY")
-    EMBEDDING_MODEL: str = os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
-    DATA_DIR: str = os.getenv("DATA_DIR", "data")
-    EMBEDDINGS_DIR: str = os.getenv("EMBEDDINGS_DIR", "data/embeddings")
-    LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
+    EMBEDDING_MODEL: str = os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2") or "all-MiniLM-L6-v2"
+    DATA_DIR: str = os.getenv("DATA_DIR", "data") or "data"
+    EMBEDDINGS_DIR: str = os.getenv("EMBEDDINGS_DIR", "data/embeddings") or "data/embeddings"
+    LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO") or "INFO"
     API_SECRET: str | None = os.getenv("API_SECRET")
 
 settings = Settings()
