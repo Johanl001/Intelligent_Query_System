@@ -1,5 +1,8 @@
 """Gradio interface for the Intelligent Query System — Hugging Face Spaces entry point."""
 
+import os
+from pathlib import Path
+
 import gradio as gr
 
 from src.core.query_system import IntelligentQuerySystem
@@ -54,33 +57,44 @@ def process_query(query, doc_type, files):
     return answer, confidence, sources, clauses
 
 
-demo = gr.Interface(
-    fn=process_query,
-    inputs=[
-        gr.Textbox(
-            label="Your Question",
-            placeholder="e.g., What is covered under my knee surgery policy?",
-            lines=3,
-        ),
-        gr.Dropdown(
-            choices=["insurance", "legal"],
-            value="insurance",
-            label="Document Type",
-        ),
-        gr.File(
-            label="Upload Documents (PDF / DOCX / EML / TXT)",
-            file_count="multiple",
-        ),
-    ],
-    outputs=[
-        gr.Textbox(label="Answer", lines=5),
-        gr.Textbox(label="Confidence"),
-        gr.Textbox(label="Sources"),
-        gr.Textbox(label="Extracted Clauses", lines=5),
-    ],
-    title="🔍 Intelligent Query System",
-    description="Ask questions about your insurance and legal documents.",
-)
+demo = gr.Blocks(title="Intelligent Query System")
 
-# HF Spaces automatically launches the `demo` object.
-# Do not call demo.launch() here — it conflicts with HF's Node.js proxy.
+with demo:
+    gr.Markdown("# 🔍 Intelligent Query System")
+    gr.Markdown("Ask questions about your insurance and legal documents.")
+
+    with gr.Row():
+        with gr.Column():
+            query_input = gr.Textbox(
+                label="Your Question",
+                placeholder="e.g., What is covered under my knee surgery policy?",
+                lines=3,
+            )
+            doc_type = gr.Dropdown(
+                choices=["insurance", "legal"],
+                value="insurance",
+                label="Document Type",
+            )
+            files_input = gr.File(
+                label="Upload Documents (PDF / DOCX / EML / TXT)",
+                file_count="multiple",
+            )
+            submit_btn = gr.Button("Ask Question", variant="primary")
+
+        with gr.Column():
+            answer_output = gr.Textbox(label="Answer", lines=5)
+            confidence_output = gr.Textbox(label="Confidence")
+            sources_output = gr.Textbox(label="Sources")
+            clauses_output = gr.Textbox(label="Extracted Clauses", lines=5)
+
+    submit_btn.click(
+        fn=process_query,
+        inputs=[query_input, doc_type, files_input],
+        outputs=[answer_output, confidence_output, sources_output, clauses_output],
+    )
+
+demo.queue()
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 7860))
+    demo.launch(server_name="0.0.0.0", server_port=port, share=False)
