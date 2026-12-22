@@ -1,16 +1,16 @@
 """Gradio interface for the Intelligent Query System — Hugging Face Spaces entry point."""
 
-import spaces  # must be imported before torch
 import gradio as gr
+import spaces  # must be imported before torch
 
-from src.core.query_system import IntelligentQuerySystem
 from config import settings
+from src.core.query_system import IntelligentQuerySystem
 
 
 @spaces.GPU
 def _zerogpu_startup_check():
     """Never called; ZeroGPU requires one decorated function at startup."""
-    return None
+    return
 
 
 def _get_iqs():
