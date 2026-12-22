@@ -1,12 +1,16 @@
 """Gradio interface for the Intelligent Query System — Hugging Face Spaces entry point."""
 
-import os
-from pathlib import Path
-
+import spaces  # must be imported before torch
 import gradio as gr
 
 from src.core.query_system import IntelligentQuerySystem
 from config import settings
+
+
+@spaces.GPU
+def _zerogpu_startup_check():
+    """Never called; ZeroGPU requires one decorated function at startup."""
+    return None
 
 
 def _get_iqs():
@@ -16,7 +20,10 @@ def _get_iqs():
 
 def process_query(query, doc_type, files):
     """Handle a user query: load any uploaded files, then answer."""
-    iqs = _get_iqs()
+    try:
+        iqs = _get_iqs()
+    except Exception as exc:  # noqa: BLE001
+        return f"Error starting query system: {exc}", "0%", "None", "None"
 
     doc_paths = []
     if files:
@@ -94,7 +101,3 @@ with demo:
     )
 
 demo.queue()
-
-if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 7860))
-    demo.launch(server_name="0.0.0.0", server_port=port, share=False)
