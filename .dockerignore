@@ -1,0 +1,12 @@
+__pycache__
+*.pyc
+*.pyo
+.env
+.git/
+.github/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+data/uploads/
+node_modules/
+.DS_Store

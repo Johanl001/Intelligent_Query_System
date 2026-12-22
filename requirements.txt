@@ -17,5 +17,8 @@ torch>=2.0.0
 Flask>=3.0.0
 pydantic>=2.7.0
 
+# UI (Hugging Face Spaces)
+gradio>=4.0.0
+
 # Optional (LLM)
 openai>=0.28.0

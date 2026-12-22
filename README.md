@@ -1,62 +1,149 @@
+---
+title: Intelligent Query System
+emoji: 🔍
+colorFrom: blue
+colorTo: indigo
+sdk: gradio
+app_file: app.py
+---
 
 # Intelligent Query System
 
-A modular system for processing documents (PDF/DOCX/Emails), generating embeddings, and answering natural language queries with structured outputs. Includes a Flask API and scripts for batch processing.
+A FastAPI-based document Q&A system. Upload PDF/DOCX/EML/TXT documents, ask natural-language questions, and get structured answers with confidence scores, sources, and extracted clauses.
+
+Works without an OpenAI API key (pattern-matching fallback included).
 
 ## Features
-- PDF/DOCX/EML text extraction
-- Paragraph-level splitting and cleaning
-- SentenceTransformer embeddings with FAISS
-- Clause extraction via regex for insurance/legal
-- Query orchestration with confidence scoring
-- Optional OpenAI LLM integration (fallback provided)
-- REST API (`/api/query`, `/api/documents/upload`)
-- Dockerized deployment
 
-## Quickstart
+- PDF/DOCX/EML/TXT text extraction
+- SentenceTransformer embeddings + FAISS semantic search
+- Cosine-similarity threshold filtering for relevant results
+- Regex-based clause extraction (insurance/legal)
+- Confidence scoring on every answer
+- REST API at `/query`
+- Browser UI at `/`
+- Dockerized for one-command deployment
 
-### 1) Setup (local)
-```bash
-python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
+## Quickstart (local)
+
+```powershell
+# 1) Install dependencies
 pip install -r requirements.txt
-cp .env.example .env  # then add your OPENAI_API_KEY if you want LLM responses
+
+# 2) Add test documents (already present in data/documents/test/)
+#    Or drop your own PDF/DOCX/EML/TXT files into data/
+
+# 3) Run the server
+uvicorn main:app --reload --host 127.0.0.1 --port 8000
+
+# 4) Open the UI
+#    http://127.0.0.1:8000
 ```
 
-### 2) Index documents
-Place documents in `data/documents/` (subfolders provided as examples).
-Then run:
-```bash
-python scripts/setup_embeddings.py
+Optional: copy `.env.example` to `.env` and set `OPENAI_API_KEY` for LLM-generated answers. Without it, the system uses a pattern-matching fallback.
+
+## Test with curl (real example)
+
+The `data/documents/test/sample_policy.txt` contains:
+
+> This policy covers knee surgery for all members. The deductible is 00 and the premium is 00 per month. Exclusions include cosmetic procedures and pre-existing conditions.
+
+### 1) Ask a question (no file upload — uses docs in `data/`)
+
+```powershell
+curl -X POST http://127.0.0.1:8000/query `
+  -F "query=knee surgery" `
+  -F "doc_type=insurance"
 ```
 
-### 3) Run CLI demo
-```bash
-python main.py --query "Does this policy cover knee surgery?" --doc-type insurance
+Example response:
+
+```json
+{
+  "answer": "This policy covers knee surgery for all members. The deductible is 00 and the premium is 00 per month.",
+  "confidence": 0.85,
+  "document_type": "insurance",
+  "sources": ["data/documents/test/sample_policy.txt"],
+  "clauses": [
+    "This policy covers knee surgery for all members.",
+    "Exclusions include cosmetic procedures and pre-existing conditions."
+  ]
+}
 ```
 
-### 4) Run API
-```bash
-export FLASK_APP=api/app.py
-flask run -h 0.0.0.0 -p 8000
+### 2) Upload a document with your query
+
+```powershell
+curl -X POST http://127.0.0.1:8000/query `
+  -F "query=deductible" `
+  -F "doc_type=insurance" `
+  -F "files=@data/documents/test/sample_policy.txt"
 ```
 
-### 5) Docker
-```bash
+### 3) Legal document type
+
+```powershell
+curl -X POST http://127.0.0.1:8000/query `
+  -F "query=termination" `
+  -F "doc_type=legal"
+```
+
+### 4) Browser UI
+
+Visit http://127.0.0.1:8000 — fill in your question, optionally upload files, and submit.
+
+## Run tests
+
+```powershell
+pip install pytest
+python -m pytest tests/ -v
+```
+
+16 tests pass covering document loading, querying, clause extraction, and the QueryResult model.
+
+## Docker deployment
+
+### Build and run locally
+
+```powershell
+docker build -t intelligent-query-system .
+docker run -p 8000:8000 intelligent-query-system
+```
+
+Then open http://localhost:8000.
+
+### With docker-compose
+
+```powershell
 docker compose up --build
 ```
 
-## Project Layout
-See repository tree in the prompt; notable dirs:
-- `src/core`: main logic (document processing, embeddings, clauses, query system)
-- `src/utils`: helpers (logging, text processing, file utils)
-- `src/models`: dataclasses / pydantic models
-- `data`: sample hierarchy for your documents + persisted embeddings
-- `api`: Flask app + routes
-- `scripts`: batch utilities
-- `tests`: lightweight sanity tests
+### With OpenAI API key (optional)
+
+```powershell
+docker run -p 8000:8000 -e OPENAI_API_KEY=sk-your-key intelligent-query-system
+```
+
+Or add it to a `.env` file and use `docker compose --env-file .env up`.
+
+## Project layout
+
+```
+main.py              # FastAPI app + /query endpoint + browser UI
+wsgi.py              # WSGI entry point for gunicorn
+config.py            # Settings (env-backed, no hardcoded secrets)
+src/core/query_system.py   # Document loading, embeddings, FAISS, Q&A
+src/utils/logging_config.py # Logging setup
+src/__init__.py      # Package marker
+tests/               # Pytest suite (16 tests)
+requirements.txt     # Python dependencies
+mypy.ini             # Type-checking config
+.env.example         # Environment variable template
+```
 
 ## Notes
-- FAISS uses inner-product with L2-normalized vectors for cosine similarity.
-- OpenAI is optional; if `OPENAI_API_KEY` is absent, the system uses a pattern-matching fallback.
-- PyPDF2 text extraction quality depends on the PDF; consider OCR for scans (not included).
+
+- FAISS uses inner-product with L2-normalized vectors (cosine similarity).
+- Results below a 0.3 cosine-similarity threshold are filtered out.
+- OpenAI is optional; absence falls back to pattern-matching answers.
+- `API_SECRET` defaults to `None` — set it in production for authentication.
