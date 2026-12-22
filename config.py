@@ -1,8 +1,9 @@
 
-from dataclasses import dataclass
 import os
-from dotenv import load_dotenv
+from dataclasses import dataclass
 from pathlib import Path
+
+from dotenv import load_dotenv
 
 load_dotenv()
 
@@ -13,7 +14,7 @@ class Settings:
     DATA_DIR: str = os.getenv("DATA_DIR", "data")
     EMBEDDINGS_DIR: str = os.getenv("EMBEDDINGS_DIR", "data/embeddings")
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
-    API_SECRET: str = os.getenv("API_SECRET", "changeme")
+    API_SECRET: str | None = os.getenv("API_SECRET")
 
 settings = Settings()
 

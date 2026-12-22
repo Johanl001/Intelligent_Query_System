@@ -1,19 +1,19 @@
-from fastapi import FastAPI, HTTPException, UploadFile, File, Form
+import os
+import sys
+from pathlib import Path
+
+from fastapi import FastAPI, Form, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-from pathlib import Path
-import shutil
-import sys
-import os
 
 # Ensure project root is in Python path
 sys.path.append(os.path.dirname(__file__))
 
 # Import from src/
+from config import settings
 from src.core.query_system import IntelligentQuerySystem
 from src.utils.logging_config import get_logger
-from config import settings
 
 # Logger
 logger = get_logger(__name__)
@@ -116,7 +116,7 @@ def root():
 async def query_endpoint(
     query: str = Form(...),
     doc_type: str = Form("insurance"),
-    files: list[UploadFile] | None = File(None),
+    files: list[UploadFile] | None = None,
 ):
     """Handle user queries and document uploads."""
     try:
@@ -126,8 +126,8 @@ async def query_endpoint(
             # Save uploaded files to disk
             for uploaded_file in files:
                 file_path = UPLOAD_DIR / uploaded_file.filename
-                with open(file_path, "wb") as f:
-                    shutil.copyfileobj(uploaded_file.file, f)
+                content = await uploaded_file.read()
+                file_path.write_bytes(content)
                 doc_paths.append(str(file_path))
         else:
             # Use existing documents in DATA_DIR
@@ -145,6 +145,6 @@ async def query_endpoint(
 
         result = iqs.query(query, document_type=doc_type)
         return JSONResponse(content=result.model_dump())
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 — top-level API handler must return 500 for any unexpected error
         logger.error(f"Error processing query: {e}")
         raise HTTPException(status_code=500, detail=str(e))
